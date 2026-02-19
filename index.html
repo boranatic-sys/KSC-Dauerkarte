@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>BildAPP</title>
+
+<style>
+html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #ffffff;
+}
+
+.container {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+/* TOP */
+.top {
+    height: 120px;
+    background: url("top.png") no-repeat center top;
+    background-size: contain;
+    flex-shrink: 0;
+}
+
+/* SWIPE-CONTAINER */
+.middle-container {
+    flex: 1;
+    display: flex;
+    overflow-x: hidden;
+}
+
+/* EINZELNE MIDDLE-SEITEN */
+.middle {
+    width: 100%;
+    flex-shrink: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.middle img {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+/* BOTTOM */
+.bottom {
+    height: 120px;
+    background: url("bottom.png") no-repeat center bottom;
+    background-size: contain;
+    flex-shrink: 0;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+    <div class="top"></div>
+
+    <div class="middle-container" id="swipe">
+        <div class="middle"><img src="middle1.png"></div>
+        <div class="middle"><img src="middle2.png"></div>
+    </div>
+
+    <div class="bottom"></div>
+
+</div>
+
+<script>
+const swipe = document.getElementById("swipe");
+const middles = document.querySelectorAll(".middle");
+
+let startX = 0;
+let startY = 0;
+let currentIndex = 0;
+
+function activeMiddle() {
+    return middles[currentIndex];
+}
+
+swipe.addEventListener("touchstart", e => {
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+}, { passive: true });
+
+swipe.addEventListener("touchmove", e => {
+    const dx = Math.abs(e.touches[0].clientX - startX);
+    const dy = Math.abs(e.touches[0].clientY - startY);
+
+    if (dx > dy) {
+        if (activeMiddle().scrollTop > 0) {
+            e.preventDefault();
+        }
+    }
+}, { passive: false });
+
+swipe.addEventListener("touchend", e => {
+    const diffX = e.changedTouches[0].clientX - startX;
+
+    if (Math.abs(diffX) > 60 && activeMiddle().scrollTop === 0) {
+        if (diffX < 0 && currentIndex < middles.length - 1) currentIndex++;
+        if (diffX > 0 && currentIndex > 0) currentIndex--;
+        swipe.scrollTo({ left: currentIndex * window.innerWidth, behavior: "smooth" });
+    }
+});
+</script>
+
+</body>
+</html>
