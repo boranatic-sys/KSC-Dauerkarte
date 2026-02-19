@@ -1,115 +1,154 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>BildAPP</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dauerkarte KSC</title>
 
-<style>
-html, body {
-    margin: 0;
-    padding: 0;
-    height: 100%;
-    overflow: hidden;
-    background: #ffffff;
-}
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#ffffff">
+    <link rel="apple-touch-icon" href="icon.png">
 
-.container {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-}
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+            background: #ffffff;
+            font-family: sans-serif;
+        }
 
-/* TOP */
-.top {
-    height: 120px;
-    background: url("top.png") no-repeat center top;
-    background-size: contain;
-    flex-shrink: 0;
-}
+        .container {
+            position: relative;
+            height: 100vh;
+            width: 100vw;
+        }
 
-/* SWIPE-CONTAINER */
-.middle-container {
-    flex: 1;
-    display: flex;
-    overflow-x: hidden;
-}
+        /* TOP: Fixiert oben über dem Inhalt */
+        .top {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 120px;
+            background: url("top.png") no-repeat center top;
+            background-size: contain;
+            z-index: 20;
+            pointer-events: none;
+        }
 
-/* EINZELNE MIDDLE-SEITEN */
-.middle {
-    width: 100%;
-    flex-shrink: 0;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-}
+        /* MIDDLE-CONTAINER: Füllt das ganze Display aus */
+        .middle-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            overflow: hidden;
+            z-index: 1;
+        }
 
-.middle img {
-    width: 100%;
-    height: auto;
-    display: block;
-}
+        .middle {
+            width: 100vw;
+            height: 100%;
+            flex-shrink: 0;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            box-sizing: border-box;
+            /* Padding, damit das Bild nicht unter dem Header startet */
+            padding-top: 120px;
+            /* Padding unten, damit man das Ende des Bildes über den Footer schieben kann */
+            padding-bottom: 120px;
+        }
 
-/* BOTTOM */
-.bottom {
-    height: 120px;
-    background: url("bottom.png") no-repeat center bottom;
-    background-size: contain;
-    flex-shrink: 0;
-}
-</style>
+        .middle img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        /* BOTTOM: Fixiert unten mit Transparenz-Effekt */
+        .bottom {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 120px;
+            background: url("bottom.png") no-repeat center bottom;
+            background-size: contain;
+            z-index: 20;
+            pointer-events: none; /* Berührungen gehen zum Inhalt durch */
+        }
+    </style>
 </head>
-
 <body>
-<div class="container">
 
+<div class="container">
     <div class="top"></div>
 
     <div class="middle-container" id="swipe">
-        <div class="middle"><img src="middle1.png"></div>
-        <div class="middle"><img src="middle2.png"></div>
+        <div class="middle"><img src="middle1.png" alt="Seite 1"></div>
+        <div class="middle"><img src="middle2.png" alt="Seite 2"></div>
     </div>
 
     <div class="bottom"></div>
-
 </div>
 
 <script>
-const swipe = document.getElementById("swipe");
-const middles = document.querySelectorAll(".middle");
+    // 1. Service Worker Registrierung (Zwingend für Installations-Button)
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js')
+            .then(() => console.log("Service Worker registriert"))
+            .catch(err => console.log("SW Fehler:", err));
+    }
 
-let startX = 0;
-let startY = 0;
-let currentIndex = 0;
+    // 2. Swipe-Logik
+    const swipe = document.getElementById("swipe");
+    const middles = document.querySelectorAll(".middle");
+    let startX = 0;
+    let startY = 0;
+    let currentIndex = 0;
 
-function activeMiddle() {
-    return middles[currentIndex];
-}
+    swipe.addEventListener("touchstart", e => {
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+    }, { passive: true });
 
-swipe.addEventListener("touchstart", e => {
-    startX = e.touches[0].clientX;
-    startY = e.touches[0].clientY;
-}, { passive: true });
+    swipe.addEventListener("touchend", e => {
+        const diffX = e.changedTouches[0].clientX - startX;
+        const diffY = e.changedTouches[0].clientY - startY;
+        const activePage = middles[currentIndex];
 
-swipe.addEventListener("touchmove", e => {
-    const dx = Math.abs(e.touches[0].clientX - startX);
-    const dy = Math.abs(e.touches[0].clientY - startY);
-
-    if (dx > dy) {
-        if (activeMiddle().scrollTop > 0) {
-            e.preventDefault();
+        // Swipe nur erlauben, wenn:
+        // - Die Seite ganz oben ist (scrollTop <= 10)
+        // - Die horizontale Bewegung deutlicher war als die vertikale
+        if (activePage.scrollTop <= 10 && Math.abs(diffX) > Math.abs(diffY)) {
+            if (Math.abs(diffX) > 60) {
+                if (diffX < 0 && currentIndex < middles.length - 1) {
+                    currentIndex++;
+                } else if (diffX > 0 && currentIndex > 0) {
+                    currentIndex--;
+                }
+                
+                swipe.scrollTo({ 
+                    left: currentIndex * window.innerWidth, 
+                    behavior: "smooth" 
+                });
+            }
         }
-    }
-}, { passive: false });
+    });
 
-swipe.addEventListener("touchend", e => {
-    const diffX = e.changedTouches[0].clientX - startX;
-
-    if (Math.abs(diffX) > 60 && activeMiddle().scrollTop === 0) {
-        if (diffX < 0 && currentIndex < middles.length - 1) currentIndex++;
-        if (diffX > 0 && currentIndex > 0) currentIndex--;
-        swipe.scrollTo({ left: currentIndex * window.innerWidth, behavior: "smooth" });
-    }
-});
+    // Verhindert Scroll-Konflikte beim Wischen
+    swipe.addEventListener("touchmove", e => {
+        const dx = Math.abs(e.touches[0].clientX - startX);
+        const dy = Math.abs(e.touches[0].clientY - startY);
+        if (dx > dy && middles[currentIndex].scrollTop <= 10) {
+            if (e.cancelable) e.preventDefault();
+        }
+    }, { passive: false });
 </script>
 
 </body>
